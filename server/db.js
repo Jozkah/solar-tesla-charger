@@ -246,6 +246,7 @@ export const queries = {
   dayRollup: db.prepare('SELECT * FROM daily_stats WHERE day_ts = ?'),
   firstRollupDay: db.prepare('SELECT MIN(day_ts) AS day_ts FROM daily_stats'),
   firstSampleTs: db.prepare('SELECT MIN(ts) AS ts FROM samples'),
+  lastSampleTs: db.prepare('SELECT MAX(ts) AS ts FROM samples'),
 };
 
 // Drop a persisted day so the next read recomputes it from samples — used

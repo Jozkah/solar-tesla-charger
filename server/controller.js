@@ -29,6 +29,7 @@ import { resolveWcReading } from './wc-resolve.js';
 import { isTelemetryFrozen } from './charge-detect.js';
 import { meterSignature, isActive, resolveFreshness } from './freshness.js';
 import * as backfill from './backfill.js';
+import { gapToRecover } from './backfill-pure.js';
 import * as repair from './repair.js';
 
 const C = config.control;
@@ -276,12 +277,18 @@ let metersOkAt = 0; // last successful readMeters()
 let metersFailedSince = 0; // first failure of the current outage (0 = healthy)
 let metersSig = ''; // last payload signature (powers + Wh counters)
 let metersSigChangedAt = 0; // when the signature last changed
-let lastSampleAt = 0; // ts of the last row written to `samples`
-let gapStart = 0; // ts the current recording gap began (0 = not in a gap)
+let lastSampleAt = db.queries.lastSampleTs.get().ts ?? 0; // ts of the last row written to `samples`
+// ts the current recording gap began (0 = not in a gap). Every boot starts in
+// one: nothing was recorded since the last row, and after a restart during an
+// outage the DB is the only place that still knows when it began.
+let gapStart = lastSampleAt;
 const METERS_MAX_AGE_MS = 30_000; // ~15 live ticks without a success
 const METERS_FREEZE_MS = 5 * 60_000; // identical payload this long while active = replayed data
 const METERS_ACTIVE_W = 50;
 const BACKFILL_MIN_GAP_MS = 10 * 60_000; // one em_data.csv bucket; shorter gaps aren't worth a download
+// Two days inside retention: a backfill drops the rollup of every day it
+// touches, and a day at the retention edge could not be rolled up again.
+const BACKFILL_MAX_AGE_MS = ((config.db.sampleRetentionDays || 60) - 2) * 86_400_000;
 
 function updateStale(now) {
   const meters = resolveFreshness({
@@ -677,7 +684,8 @@ async function controlCycle() {
     return;
   }
   if (gapStart) {
-    if (now - gapStart >= BACKFILL_MIN_GAP_MS) backfill.schedule(gapStart, now);
+    const gap = gapToRecover(gapStart, now, { minGapMs: BACKFILL_MIN_GAP_MS, maxAgeMs: BACKFILL_MAX_AGE_MS });
+    if (gap) backfill.schedule(gap.from, gap.to);
     gapStart = 0;
   }
 

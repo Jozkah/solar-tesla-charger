@@ -6,6 +6,7 @@ import * as db from './db.js';
 import { startOfDayMs, nextDayMs } from './rollup.js';
 import { bucketsToSamples } from './backfill-pure.js';
 import { downloadChannels } from './backfill-download.js';
+import { fillCarShare } from './car-share.js';
 
 const RETRY_DELAY_MS = 5 * 60_000;
 const MAX_TRIES = 3;
@@ -66,6 +67,14 @@ async function run() {
     runWindow.to = Date.now();
     status.running = false;
     if (pending && !timer) kick();
+  }
+  // Only now that the meter rows are in: TeslaMate may be slow, down or not used.
+  if (status.last.error) return;
+  try {
+    const car = await fillCarShare(job);
+    console.log(`[car] filled ${car.rows} backfill rows, ${(car.wh / 1000).toFixed(1)} kWh from ${car.home} home charges`);
+  } catch (e) {
+    console.warn(`[car] share not filled, left at 0: ${e.cause?.message || e.message || e}`);
   }
 }
 

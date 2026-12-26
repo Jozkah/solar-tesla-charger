@@ -96,7 +96,7 @@ Each `kasa.plugs[]` entry:
 | `enabled` | bool | `true` | Master switch. Set `false` to disable the weather card/endpoint. |
 | `pollMin` | number | `10` | Minutes between current-conditions refreshes. |
 | `forecastMin` | number | `30` | Minutes between forecast refreshes (not in the default file; falls back to 30). |
-| `lat` / `lon` | number | `null` | Location for Open-Meteo. **Keep these `null` in `config.json` (it's your home address) and set `WEATHER_LAT` / `WEATHER_LON` in `.env` instead.** The car's live location is used when unset. |
+| `lat` / `lon` | number | `null` | Location for Open-Meteo. **Keep these `null` in `config.json` (it's your home address) and set `WEATHER_LAT` / `WEATHER_LON` in `.env` instead.** The car's live location is used when unset. Also decides which TeslaMate charges were at home when a meter outage is backfilled; unset, the car's share of the gap stays 0. |
 | `timeoutMs` | number | `8000` | Open-Meteo request timeout. |
 
 Open-Meteo needs **no API key**.

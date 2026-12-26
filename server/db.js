@@ -247,6 +247,7 @@ export const queries = {
   firstRollupDay: db.prepare('SELECT MIN(day_ts) AS day_ts FROM daily_stats'),
   firstSampleTs: db.prepare('SELECT MIN(ts) AS ts FROM samples'),
   lastSampleTs: db.prepare('SELECT MAX(ts) AS ts FROM samples'),
+  backfillBetween: db.prepare("SELECT ts FROM samples WHERE ts >= ? AND ts < ? AND mode = 'backfill'"),
 };
 
 // Drop a persisted day so the next read recomputes it from samples — used
@@ -254,6 +255,22 @@ export const queries = {
 const deleteDayRollupStmt = db.prepare('DELETE FROM daily_stats WHERE day_ts = ?');
 export function deleteDayRollup(dayTs) {
   return deleteDayRollupStmt.run(dayTs).changes;
+}
+
+// Car share for rows the meter backfill wrote (see car-share.js); a live row is
+// never touched. One transaction, so a day's rollup is dropped if and only if
+// its rows changed, also with the CLI running beside the dashboard.
+const fillCarStmt = db.prepare("UPDATE samples SET charging = 1, charge_w = ?, charge_amps = ? WHERE ts = ? AND mode = 'backfill'");
+export function fillCar(rows, days) {
+  db.exec('BEGIN IMMEDIATE');
+  try {
+    for (const r of rows) fillCarStmt.run(Math.round(r.w), Math.round(r.amps), r.ts);
+    for (const day of days) deleteDayRollup(day);
+    db.exec('COMMIT');
+  } catch (e) {
+    db.exec('ROLLBACK');
+    throw e;
+  }
 }
 
 // Used by the flat-run repair to drop replayed rows before refilling them.

@@ -41,12 +41,12 @@ export function computeAvgWhPerKm(drives, unitOfLength = 'km') {
 
 // --- Fetch + cache ---------------------------------------------------------
 
-function tmaHeaders() {
+export function tmaHeaders() {
   const h = { 'Content-Type': 'application/json' };
   if (tma.token) h.Authorization = `Bearer ${tma.token}`;
   return h;
 }
-function tmaUrl(suffix) {
+export function tmaUrl(suffix) {
   const base = String(tma.baseUrl || '').replace(/\/+$/, '').replace(/\/api$/i, '');
   return `${base}/api/v1/cars/${tma.carId}${suffix}`;
 }
